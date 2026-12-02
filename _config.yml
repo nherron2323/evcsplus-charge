@@ -1,0 +1,4 @@
+# GitHub Pages builds this site with Jekyll so the charger list in _data/locations.json
+# is written straight into index.html and 404.html (the short /evc001 pages).
+exclude: [README.md, scan-tracker-script.gs]
+include: [CNAME]
