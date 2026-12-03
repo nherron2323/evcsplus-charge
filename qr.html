@@ -18,6 +18,15 @@
   label{display:block;font-weight:600;font-size:13.5px;margin:10px 0 5px}
   input,select{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit}
   .row{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+  .row2{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+  /* Round sticker that covers the Boba QR circle on the charger face */
+  .round{--d:3.25in;width:var(--d);height:var(--d);border-radius:50%;background:#fff;border:calc(var(--d)*.045) solid var(--green);box-shadow:0 0 0 1.5px var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;break-inside:avoid;overflow:hidden;position:relative}
+  .round .rnum{font-family:Montserrat,Inter,sans-serif;font-weight:700;font-size:calc(var(--d)*.075);letter-spacing:.06em;line-height:1;margin-bottom:calc(var(--d)*.03)}
+  .round .qr svg{width:calc(var(--d)*.46);height:calc(var(--d)*.46);display:block}
+  .round img.rlogo{width:calc(var(--d)*.44);height:auto;margin-top:calc(var(--d)*.035)}
+  .round .rurl{font-size:calc(var(--d)*.034);color:var(--gray);margin-top:calc(var(--d)*.012);font-weight:600}
+  .cell{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .cell a.dl{font-size:11px}
   .btn{margin-top:14px;border:0;border-radius:10px;padding:12px 20px;font:inherit;font-weight:700;background:var(--green);color:var(--ink);cursor:pointer}
   .sheet{display:grid;grid-template-columns:repeat(auto-fill,4in);gap:.25in;justify-content:center;padding:16px}
   .label{width:4in;height:5.5in;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:.28in;display:flex;flex-direction:column;align-items:center;text-align:center;break-inside:avoid;overflow:hidden}
@@ -34,6 +43,9 @@
   .label a.dl{font-size:11px;margin-top:4px}
   @media print{
     @page{size:letter;margin:.3in}
+    .sheet.rounds{grid-template-columns:repeat(auto-fill,var(--cell));gap:.2in}
+    .round{box-shadow:0 0 0 1px #bbb}
+    .cell a.dl{display:none}
     .sheet{grid-template-columns:repeat(2,4in)}
     body{background:#fff}.tools,.label a.dl{display:none}
     .sheet{padding:0;gap:.2in}
@@ -52,6 +64,13 @@
     </select></div>
     <div><label for="site">Location</label><select id="site"></select></div>
   </div>
+  <div class="row2">
+    <div><label for="style">Sticker</label><select id="style">
+      <option value="label">Label: 4 × 5.5 in</option>
+      <option value="round">Round: covers the Boba QR circle on the charger</option>
+    </select></div>
+    <div><label for="dia">Round size (inches across)</label><input id="dia" type="number" min="2" max="5" step="0.05" value="3.25"></div>
+  </div>
   <button class="btn" onclick="print()">Print labels</button>
 </div>
 <div class="sheet" id="sheet"></div>
@@ -65,6 +84,12 @@ function qrSvg(text){
 function render(){
   const mode = document.getElementById('mode').value;
   const pick = document.getElementById('site').value;
+  const style = document.getElementById('style').value;
+  const dia = Math.min(5, Math.max(2, parseFloat(document.getElementById('dia').value) || 3.25));
+  const sheet = document.getElementById('sheet');
+  sheet.classList.toggle('rounds', style === 'round');
+  sheet.style.setProperty('--cell', dia + 'in');
+  sheet.style.gridTemplateColumns = style === 'round' ? 'repeat(auto-fill,' + dia + 'in)' : '';
   const out = [];
   DATA.sites.filter(s => !pick || s.id === pick).forEach(s => (s.chargers || []).filter(c => c.sn || c.code).forEach(c => {
     const soon = s.status === 'coming-soon', id = c.code || c.sn;
@@ -73,6 +98,16 @@ function render(){
     const typed = url.replace(/^https:\/\//, '');
     const svg = qrSvg(url);
     const file = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+    const dl = `<a class="dl" href="${file}" download="${esc(id.toLowerCase())}-qr.svg">Download QR (SVG)</a>`;
+    if (style === 'round') {
+      out.push(`<div class="cell"><div class="round" style="--d:${dia}in">
+        <div class="rnum">${esc(id)}</div>
+        <div class="qr">${svg}</div>
+        <img class="rlogo" src="evcsplus-logo.png" alt="evcsPLUS">
+        <div class="rurl">${esc(typed)}</div>
+      </div>${dl}</div>`);
+      return;
+    }
     out.push(`<div class="label">
       <img class="logo" src="evcsplus-logo.png" alt="evcsPLUS">
       <div class="bar"></div>
@@ -83,7 +118,7 @@ function render(){
       <div class="scan">${soon ? 'Coming soon · scan for updates' : 'Scan to charge'}</div>
       <div class="typed">Can’t scan? Go to <strong>${esc(typed)}</strong></div>
       <div class="small">${soon ? 'Display unit · ' : ''}Help: (917) 722-6277</div>
-      <a class="dl" href="${file}" download="${esc((s.id + '-' + (c.label || c.sn)).replace(/\s+/g, '-').toLowerCase())}-qr.svg">Download QR (SVG)</a>
+      ${dl}
     </div>`);
   }));
   document.getElementById('sheet').innerHTML = out.join('') || '<p style="text-align:center">No chargers in locations.json yet.</p>';
@@ -95,6 +130,8 @@ fetch('locations.json', {cache: 'no-cache'}).then(r => r.json()).then(d => {
   render();
 });
 document.getElementById('mode').onchange = render;
+document.getElementById('style').onchange = render;
+document.getElementById('dia').oninput = render;
 document.getElementById('site').onchange = render;
 </script>
 </body>
