@@ -245,6 +245,7 @@ function route(){
     const hit = findCharger(code);
     if (hit && first) logScan(hit.site, hit.charger, 'qr');
     if (hit && isSoon(hit.site)) return viewSoon(hit.site, hit.charger);
+    if (!hit && /^evc\d{3,}$/i.test(code)) return viewNotActive(code.toUpperCase());
     return hit ? viewCharger(hit.site, hit.charger) : viewNotFound('charger', code);
   }
   if (p.get('site')) {
@@ -562,6 +563,19 @@ function viewSoon(site, charger){
       name: f.get('name') || '', email, phone, vehicle: f.get('vehicle') || '', useIt: f.get('use') || ''});
     form.outerHTML = `<div class="thanks"><strong>Thanks, you’re on the list.</strong> We’ll let you know as soon as ${esc(site.name)} is open for charging.</div>`;
   };
+}
+
+// A printed sticker whose number hasn't been linked to a charger yet
+function viewNotActive(code){
+  document.title = code + ' — evcsPLUS';
+  $app.innerHTML = `
+    <div class="panel">
+      <div class="eyebrow">evcsPLUS charger ${esc(code)}</div>
+      <h1>This charger isn’t active yet</h1>
+      <p class="lead" style="margin:10px 0 14px">It’s being set up. In the meantime, find an open charger nearby, or call <a href="tel:+19177226277">(917) 722-6277</a> for help.</p>
+      <button class="btn btn-p" id="open">${ICON.bolt}<span>Find an open charger</span></button>
+    </div>`;
+  document.getElementById('open').onclick = () => go('');
 }
 
 function viewNotFound(kind, id){

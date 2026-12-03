@@ -62,7 +62,7 @@
       <option value="short">Short: go.evcsplus.com/evc001</option>
       <option value="long">Long: evcsplus.com/ev-charging-locations?c=EVC001</option>
     </select></div>
-    <div><label for="site">Location</label><select id="site"></select></div>
+    <div><label for="site">Print</label><select id="site"></select></div>
   </div>
   <div class="row2">
     <div><label for="style">Sticker</label><select id="style">
@@ -70,6 +70,10 @@
       <option value="round">Round: covers the Boba QR circle on the charger</option>
     </select></div>
     <div><label for="dia">Round size (inches across)</label><input id="dia" type="number" min="2" max="5" step="0.05" value="3.25"></div>
+  </div>
+  <div class="row2" id="rangeRow" hidden>
+    <div><label for="from">Range: first number</label><input id="from" type="number" min="1" max="999" value="1"></div>
+    <div><label for="to">Last number</label><input id="to" type="number" min="1" max="999" value="50"></div>
   </div>
   <button class="btn" onclick="print()">Print labels</button>
 </div>
@@ -91,7 +95,21 @@ function render(){
   sheet.style.setProperty('--cell', dia + 'in');
   sheet.style.gridTemplateColumns = style === 'round' ? 'repeat(auto-fill,' + dia + 'in)' : '';
   const out = [];
-  DATA.sites.filter(s => !pick || s.id === pick).forEach(s => (s.chargers || []).filter(c => c.sn || c.code).forEach(c => {
+  document.getElementById('rangeRow').hidden = pick !== '__range';
+  let items = [];
+  if (pick === '__range') {
+    // Blank stickers by number: any EVC number works once its Bobacharge serial is added to the list
+    const known = {};
+    DATA.sites.forEach(s => (s.chargers || []).forEach(c => { if (c.code) known[c.code.toUpperCase()] = {s, c}; }));
+    const a = Math.max(1, parseInt(document.getElementById('from').value) || 1), b = Math.min(999, Math.max(a, parseInt(document.getElementById('to').value) || a));
+    for (let n = a; n <= b; n++) {
+      const code = 'EVC' + String(n).padStart(3, '0');
+      items.push(known[code] || {s: {name: '', status: '', chargers: []}, c: {code}});
+    }
+  } else {
+    DATA.sites.filter(s => !pick || s.id === pick).forEach(s => (s.chargers || []).filter(c => c.sn || c.code).forEach(c => items.push({s, c})));
+  }
+  items.forEach(({s, c}) => {
     const soon = s.status === 'coming-soon', id = c.code || c.sn;
     const url = mode === 'short' && c.code ? 'https://go.evcsplus.com/' + c.code.toLowerCase()
       : 'https://evcsplus.com/ev-charging-locations?c=' + encodeURIComponent(id);
@@ -111,7 +129,7 @@ function render(){
     out.push(`<div class="label">
       <img class="logo" src="evcsplus-logo.png" alt="evcsPLUS">
       <div class="bar"></div>
-      <div class="site">${esc(s.name)}${(s.chargers || []).length > 1 ? ' · ' + esc(c.label || '') : ''}</div>
+      <div class="site">${esc(s.name) || '&nbsp;'}${(s.chargers || []).length > 1 ? ' · ' + esc(c.label || '') : ''}</div>
       <div class="num">${esc(id)}</div>
       <div class="specs">Level 2 · ${esc(c.kw || 11.5)} kW · ${esc(c.connector || 'J1772')}</div>
       <div class="qr">${svg}</div>
@@ -120,18 +138,20 @@ function render(){
       <div class="small">${soon ? 'Display unit · ' : ''}Help: (917) 722-6277</div>
       ${dl}
     </div>`);
-  }));
+  });
   document.getElementById('sheet').innerHTML = out.join('') || '<p style="text-align:center">No chargers in locations.json yet.</p>';
 }
 fetch('locations.json', {cache: 'no-cache'}).then(r => r.json()).then(d => {
   DATA = d;
-  document.getElementById('site').innerHTML = '<option value="">All locations</option>' +
+  document.getElementById('site').innerHTML = '<option value="">All chargers in the list</option><option value="__range">Number range (blank stickers, e.g. EVC001–EVC050)</option>' +
     d.sites.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
   render();
 });
 document.getElementById('mode').onchange = render;
 document.getElementById('style').onchange = render;
 document.getElementById('dia').oninput = render;
+document.getElementById('from').oninput = render;
+document.getElementById('to').oninput = render;
 document.getElementById('site').onchange = render;
 </script>
 </body>
